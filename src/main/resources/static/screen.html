@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MedQueue Screen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap" style="padding-top:20px">
+  <div id="pick" class="row" style="margin-bottom:14px"></div>
+  <div id="board"></div>
+</div>
+<script>
+/* Wall screen for one room, lab or pharmacy: open /screen.html?key=D1 (key LAB, PHARM or D + doctor id). Shows tokens only. */
+(function () {
+  'use strict';
+  var key = new URLSearchParams(location.search).get('key');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function get(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); }); }
+  function pick() {
+    get('/api/public/screens').then(function (list) {
+      document.getElementById('pick').innerHTML = list.map(function (s) {
+        return '<a class="btn sm" href="?key=' + encodeURIComponent(s.key) + '">' + esc(s.room) + ' · ' + esc(s.name) + '</a>';
+      }).join('');
+      if (!key && list.length) { key = list[0].key; draw(); }
+    });
+  }
+  function draw() {
+    if (!key) return;
+    get('/api/public/screens/' + encodeURIComponent(key)).then(function (d) {
+      var now = d.nowServing.length ? d.nowServing.map(function (t) { return '<span class="token">' + esc(t) + '</span>'; }).join('') : '<span class="muted">–</span>';
+      var next = d.next.length ? d.next.map(function (t) { return '<span class="token">' + esc(t) + '</span>'; }).join('') : '<span>No one waiting</span>';
+      document.getElementById('board').innerHTML =
+        '<div class="board"><div class="bh"><span>' + esc(d.room) + '</span><span>' + esc(d.name) + '</span><b class="mono">' + esc(d.time) + '</b></div>' +
+        (d.onLeave ? '<div class="bnote">Doctor on leave today. Please see reception.</div>'
+          : '<div><small>NOW SERVING</small><div class="bt">' + now + '</div></div><div><small>NEXT</small><div class="bt sm">' + next + '</div></div>') +
+        '<div class="bf">Tokens only. Names and reasons are never shown here.</div></div>';
+    }).catch(function () {
+      document.getElementById('board').innerHTML = '<div class="card">This screen is not available.</div>';
+    });
+  }
+  pick(); draw();
+  setInterval(draw, 5000);
+})();
+</script>
+</body>
+</html>
